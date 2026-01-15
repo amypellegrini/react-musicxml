@@ -29,8 +29,15 @@ export type Node = {
 function processChildren(xmlString: string, parentNode: Node, tag: string) {
   const parentTagKey = Object.keys(parentNode)[0];
 
-  const innerContentStartIndex = xmlString.match(">").index + 1;
-  const innerContentEndIndex = xmlString.match(`</${tag}`).index;
+  const startMatch = xmlString.match(">");
+  const endMatch = xmlString.match(`</${tag}`);
+
+  if (!startMatch || !endMatch) {
+    return;
+  }
+
+  const innerContentStartIndex = startMatch.index! + 1;
+  const innerContentEndIndex = endMatch.index!;
 
   let innerContent = xmlString.substring(
     innerContentStartIndex,
@@ -43,8 +50,14 @@ function processChildren(xmlString: string, parentNode: Node, tag: string) {
   }
 
   while (innerContent !== "") {
+    const closeTagMatch = innerContent.match(">");
+
+    if (!closeTagMatch) {
+      break;
+    }
+
     const attributes = innerContent
-      .substring(0, innerContent.match(">").index)
+      .substring(0, closeTagMatch.index!)
       .trim()
       .split(" ");
 
@@ -73,11 +86,15 @@ function processChildren(xmlString: string, parentNode: Node, tag: string) {
 
     processChildren(innerContent, child, childTag);
 
+    const endTagMatch = innerContent.match(`</${childTag}`);
+
+    if (!endTagMatch) {
+      break;
+    }
+
     innerContent = innerContent
       .trim()
-      .substring(
-        innerContent.match(`</${childTag}`).index + childTag.length + 3
-      );
+      .substring(endTagMatch.index! + childTag.length + 3);
 
     if (!parentNode.children) {
       parentNode.children = [];
@@ -112,7 +129,13 @@ export default function parse(xml: string): Node {
       type: "ScorePartwise",
     };
 
-    const tagEndIndex = processedString.match(">").index;
+    const tagEndMatch = processedString.match(">");
+
+    if (!tagEndMatch) {
+      throw new Error("Invalid MusicXML: missing closing tag");
+    }
+
+    const tagEndIndex = tagEndMatch.index!;
     const attributes = processedString.substring(0, tagEndIndex).split(" ");
 
     if (attributes.length > 1) {
@@ -132,6 +155,6 @@ export default function parse(xml: string): Node {
 
     return rootNode;
   } else {
-    // throw some error here?
+    throw new Error("Invalid MusicXML: missing score-partwise element");
   }
 }
